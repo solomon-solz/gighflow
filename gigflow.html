@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GigFlow</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0c0c0c;--surface:#161616;--border:rgba(255,255,255,0.08);
+  --muted:rgba(255,255,255,0.4);--red:#ff2d55;--green:#00e5a0;--gold:#ffd60a;--text:#f0f0f0;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:'Manrope',sans-serif;color:var(--text)}
+::-webkit-scrollbar{width:2px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.07)}
+
+/* ── APP SHELL ── */
+#app{display:flex;height:100vh}
+
+/* ── SIDEBAR ── */
+#nav{width:58px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;
+  padding:14px 0;gap:2px;border-right:1px solid var(--border)}
+.logo{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--red);
+  margin-bottom:16px;letter-spacing:-0.5px}
+.logo em{color:var(--green);font-style:normal}
+.ni{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:18px;cursor:pointer;border:1px solid transparent;position:relative;transition:background 0.15s}
+.ni:hover,.ni.on{background:rgba(255,255,255,0.06);border-color:var(--border)}
+.ni.on::before{content:'';position:absolute;left:-1px;top:50%;transform:translateY(-50%);
+  width:2px;height:16px;background:var(--red);border-radius:0 2px 2px 0}
+.nbadge{position:absolute;top:4px;right:4px;width:13px;height:13px;border-radius:50%;
+  background:var(--red);font-size:7px;font-weight:800;display:flex;align-items:center;justify-content:center}
+
+/* ── CENTER ── */
+#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* ── TOPBAR ── */
+#bar{flex-shrink:0;height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border)}
+.sbox{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.05);border:1px solid var(--border);
+  border-radius:50px;padding:0 12px;height:32px;flex:1;max-width:300px;transition:border-color 0.2s}
+.sbox:focus-within{border-color:rgba(255,255,255,0.2)}
+.sbox input{flex:1;border:none;background:transparent;outline:none;font-family:'Manrope',sans-serif;font-size:12px;color:var(--text)}
+.sbox input::placeholder{color:var(--muted)}
+.sx{font-size:11px;opacity:.35;cursor:pointer;display:none}.sx:hover{opacity:.7}
+.locbtn{display:flex;align-items:center;gap:4px;background:rgba(0,229,160,0.07);border:1px solid rgba(0,229,160,0.18);
+  border-radius:50px;padding:0 12px;height:32px;font-size:11px;font-weight:700;color:var(--green);cursor:pointer;white-space:nowrap;transition:background 0.15s}
+.locbtn:hover{background:rgba(0,229,160,0.13)}
+.vtog{display:flex;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:50px;padding:3px;gap:2px;margin-left:auto;flex-shrink:0}
+.vb{padding:3px 12px;border-radius:50px;border:none;background:transparent;
+  font-family:'Manrope',sans-serif;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer;transition:all 0.18s}
+.vb.on{background:white;color:#0c0c0c}
+
+/* ── CATS ── */
+#cats{flex-shrink:0;height:36px;display:flex;align-items:center;gap:5px;padding:0 12px;
+  overflow-x:auto;border-bottom:1px solid var(--border)}
+#cats::-webkit-scrollbar{display:none}
+.cat{white-space:nowrap;padding:3px 12px;border-radius:50px;border:1px solid var(--border);
+  font-size:11px;font-weight:600;cursor:pointer;color:var(--muted);transition:all 0.15s;flex-shrink:0}
+.cat:hover{border-color:rgba(255,255,255,0.18);color:var(--text)}
+.cat.on{background:white;color:#0c0c0c;border-color:white}
+
+/* ── VIEWPORT ── */
+#viewport{flex:1;overflow:hidden;position:relative}
+
+/* ── FYP SCROLL CONTAINER ── */
+#fyp{position:absolute;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
+#fyp::-webkit-scrollbar{display:none}
+
+/* ════════════════════════════════
+   POST — flex column:
+     top: photo-area (fills remaining space)
+     bottom: info-bar (fixed height, never overlaps photo)
+   ════════════════════════════════ */
+.post{
+  width:100%;
+  /* height set by JS */
+  display:flex;
+  flex-direction:column;
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  flex-shrink:0;
+  overflow:hidden;
+}
+
+/* PHOTO — takes all space above info bar */
+.photo{
+  flex:1;
+  position:relative;
+  overflow:hidden;
+  cursor:pointer;
+  min-height:0;
+}
+.pbg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 6s ease}
+.photo:hover .pbg{transform:scale(1.03)}
+
+/* top badges */
+.plive{position:absolute;top:14px;left:14px;z-index:3;background:var(--red);color:#fff;
+  padding:3px 9px 3px 7px;border-radius:50px;font-size:10px;font-weight:800;letter-spacing:1px;
+  display:flex;align-items:center;gap:4px;animation:lg 2s infinite}
+@keyframes lg{0%,100%{box-shadow:0 0 10px rgba(255,45,85,0.4)}50%{box-shadow:0 0 22px rgba(255,45,85,0.7)}}
+.dot{width:5px;height:5px;border-radius:50%;background:#fff;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:0}}
+.pviews{position:absolute;top:14px;right:14px;z-index:3;background:rgba(0,0,0,0.38);
+  backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.1);
+  padding:3px 10px;border-radius:50px;font-size:11px;font-weight:600}
+
+/* floating comment — bottom-left of photo */
+.pcmt-wrap{position:absolute;bottom:12px;left:12px;right:64px;z-index:3;pointer-events:none}
+.pcmt{display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.36);backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.08);border-radius:50px;padding:5px 12px 5px 6px;font-size:11px;
+  animation:cIn 0.3s ease}
+@keyframes cIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.cav{width:18px;height:18px;border-radius:50%;overflow:hidden;flex-shrink:0}
+.cav img{width:100%;height:100%;object-fit:cover}
+.cname{font-weight:700;color:var(--green);font-size:10px}
+
+/* action buttons — right side of photo */
+.pacts{position:absolute;right:0;bottom:12px;width:58px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;z-index:3}
+.pact{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.pac{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.12);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;
+  font-size:18px;transition:all 0.15s}
+.pac:hover,.pac.liked{background:rgba(255,45,85,0.22);border-color:var(--red)}
+.pac.saved{background:rgba(255,214,10,0.18);border-color:var(--gold)}
+.pal{font-size:9px;font-weight:700;color:rgba(255,255,255,0.6)}
+.pavt{width:42px;height:42px;border-radius:50%;overflow:hidden;border:2px solid #fff;cursor:pointer;position:relative}
+.pavt img{width:100%;height:100%;object-fit:cover}
+.pplus{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);width:14px;height:14px;
+  border-radius:50%;background:var(--red);color:#fff;font-size:9px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;border:1.5px solid var(--bg)}
+
+/* ── INFO BAR — sits BELOW photo, never on top of it ── */
+.info{
+  flex-shrink:0;
+  background:var(--surface);
+  border-top:1px solid var(--border);
+  overflow:hidden;
+  transition:max-height 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+/* collapsed: just name row */
+.info.closed{max-height:56px}
+/* expanded: room for details */
+.info.open{max-height:280px}
+
+/* name row — always visible, tap to expand */
+.info-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 14px;cursor:pointer;
+}
+.iavt{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.15);overflow:hidden;flex-shrink:0}
+.iavt img{width:100%;height:100%;object-fit:cover}
+.iname{font-family:'Syne',sans-serif;font-size:13px;font-weight:700}
+.imeta{display:flex;align-items:center;gap:5px;margin-top:2px}
+.ipill{background:rgba(0,229,160,0.12);border:1px solid rgba(0,229,160,0.25);color:var(--green);
+  padding:1px 7px;border-radius:50px;font-size:9px;font-weight:700}
+.irat{font-size:10px;color:var(--muted)}
+.ichev{margin-left:auto;font-size:14px;color:rgba(255,255,255,0.3);transition:transform 0.25s;flex-shrink:0;user-select:none}
+.info.open .ichev{transform:rotate(180deg)}
+
+/* expanded details */
+.info-extra{
+  padding:0 14px 16px;
+  overflow:hidden;
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity 0.2s 0.05s, transform 0.2s 0.05s;
+}
+.info.open .info-extra{opacity:1;transform:none}
+
+.itag{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.1);padding:3px 10px;border-radius:50px;
+  font-size:11px;font-weight:600;margin-bottom:8px}
+.icap{font-size:12px;line-height:1.5;color:rgba(255,255,255,0.78);margin-bottom:10px;max-width:400px}
+.icap strong{color:#fff}
+
+/* price + duration chips — single horizontal row */
+.irow{display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.ichip{padding:4px 11px;border-radius:50px;border:1px solid rgba(255,255,255,0.12);
+  font-size:11px;font-weight:700;cursor:pointer;transition:all 0.15s;background:rgba(255,255,255,0.06)}
+.ichip:hover,.ichip.on{background:var(--red);border-color:var(--red);color:#fff}
+.iprice{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--gold);margin-left:2px}
+.iprice small{font-family:'Manrope',sans-serif;font-size:10px;font-weight:400;color:rgba(255,255,255,0.4)}
+
+/* CTA */
+.icta{display:flex;align-items:center;gap:7px}
+.ibookbtn{padding:9px 22px;border-radius:50px;border:none;background:var(--red);
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:#fff;cursor:pointer;
+  transition:all 0.2s;box-shadow:0 4px 16px rgba(255,45,85,0.28)}
+.ibookbtn:hover{transform:scale(1.04);box-shadow:0 6px 22px rgba(255,45,85,0.42)}
+.iico{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.14);
+  background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;
+  font-size:14px;cursor:pointer;transition:background 0.15s}
+.iico:hover{background:rgba(255,255,255,0.12)}
+
+/* ── CARDS VIEW ── */
+#cards{position:absolute;inset:0;overflow-y:auto;padding:12px;display:none}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.wc{background:var(--surface);border-radius:14px;overflow:hidden;border:1px solid var(--border);
+  cursor:pointer;transition:transform 0.2s,border-color 0.2s}
+.wc:hover{transform:translateY(-3px);border-color:rgba(255,255,255,0.14)}
+.wc-img{height:165px;position:relative;overflow:hidden}
+.wc-img img{width:100%;height:100%;object-fit:cover;transition:transform 0.4s}
+.wc:hover .wc-img img{transform:scale(1.04)}
+.wc-tags{position:absolute;top:8px;left:8px;display:flex;gap:4px}
+.wb{padding:3px 8px;border-radius:50px;font-size:9px;font-weight:800}
+.wb-live{background:var(--red);color:#fff;display:flex;align-items:center;gap:3px;animation:lg 2s infinite}
+.wb-av{background:rgba(0,229,160,0.85);color:#0c0c0c}
+.wc-hrt{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;
+  background:rgba(0,0,0,0.42);border:none;font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#fff;transition:transform 0.15s}
+.wc-hrt:hover{transform:scale(1.18)}
+.wc-km{position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,0.48);backdrop-filter:blur(6px);
+  color:#fff;padding:2px 8px;border-radius:50px;font-size:9px;font-weight:700}
+.wc-body{padding:11px 13px 13px}
+.wc-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.wc-pfp{width:34px;height:34px;border-radius:50%;overflow:hidden;border:1.5px solid var(--border);flex-shrink:0}
+.wc-pfp img{width:100%;height:100%;object-fit:cover}
+.wc-name{font-family:'Syne',sans-serif;font-size:13px;font-weight:700}
+.wc-skill{font-size:10px;color:var(--muted);margin-top:1px}
+.wc-star{margin-left:auto;font-size:11px;font-weight:700;color:#f5a623;flex-shrink:0}
+.wc-desc{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:9px}
+.wc-thumbs{display:flex;gap:4px;margin-bottom:10px}
+.wct{flex:1;height:44px;border-radius:7px;overflow:hidden}
+.wct img{width:100%;height:100%;object-fit:cover}
+.wctm{flex:1;height:44px;border-radius:7px;background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:var(--muted)}
+.wc-foot{display:flex;align-items:center;justify-content:space-between}
+.wc-price{font-family:'Syne',sans-serif;font-size:16px;font-weight:800}
+.wc-price sub{font-family:'Manrope',sans-serif;font-size:10px;font-weight:400;color:var(--muted)}
+.wc-book{padding:6px 14px;border-radius:50px;border:none;background:var(--green);
+  font-family:'Manrope',sans-serif;font-size:11px;font-weight:700;color:#0c0c0c;cursor:pointer;transition:transform 0.15s}
+.wc-book:hover{transform:scale(1.05)}
+
+/* ── RIGHT PANEL ── */
+#rp{width:210px;flex-shrink:0;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.rptabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.rpt{flex:1;padding:10px 0;text-align:center;font-size:10px;font-weight:700;cursor:pointer;
+  color:var(--muted);border-bottom:2px solid transparent;transition:all 0.15s}
+.rpt.on{color:var(--text);border-bottom-color:var(--red)}
+.rpb{flex:1;overflow-y:auto;padding:10px}
+.nc{display:flex;align-items:center;gap:7px;padding:7px;border-radius:10px;cursor:pointer;
+  margin-bottom:4px;border:1px solid transparent;transition:all 0.15s}
+.nc:hover{background:rgba(255,255,255,0.03);border-color:var(--border)}
+.ncpfp{width:34px;height:34px;border-radius:50%;overflow:hidden;flex-shrink:0;border:1.5px solid var(--border)}
+.ncpfp img{width:100%;height:100%;object-fit:cover}
+.ncpfp.lr{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(255,45,85,0.18)!important}
+.nc-name{font-size:11px;font-weight:700}.nc-sk{font-size:10px;color:var(--muted);margin-top:1px}
+.nc-r{margin-left:auto;text-align:right;flex-shrink:0}
+.nc-d{font-size:9px;color:var(--green);font-weight:700}.nc-p{font-size:10px;font-weight:800;color:var(--gold)}
+.ti{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--border)}
+.tn{font-family:'Syne',sans-serif;font-size:14px;font-weight:800;color:var(--border);width:18px}
+.ti:nth-child(-n+3) .tn{color:var(--red)}
+.tt{flex:1;font-size:11px;font-weight:600}.tc{font-size:9px;color:var(--muted)}
+.mmap{height:96px;border-radius:10px;margin-bottom:9px;background:linear-gradient(135deg,#0a1520,#152030);
+  border:1px solid var(--border);position:relative;overflow:hidden;cursor:pointer}
+.mgrid{position:absolute;inset:0;background:
+  repeating-linear-gradient(0,transparent,transparent 16px,rgba(0,229,160,0.04) 16px,rgba(0,229,160,0.04) 17px),
+  repeating-linear-gradient(90deg,transparent,transparent 16px,rgba(0,229,160,0.04) 16px,rgba(0,229,160,0.04) 17px)}
+.myou{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:10px;height:10px;
+  border-radius:50%;background:var(--green);animation:mp 2s infinite}
+@keyframes mp{0%{box-shadow:0 0 0 0 rgba(0,229,160,0.4)}100%{box-shadow:0 0 0 14px rgba(0,229,160,0)}}
+.mwd{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 5px var(--red);animation:bl 2s infinite}
+.mlbl{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;
+  color:var(--green);background:rgba(0,0,0,0.6);padding:2px 7px;border-radius:50px;white-space:nowrap}
+.rpbtn{width:100%;padding:7px;border-radius:50px;border:none;font-family:'Manrope',sans-serif;
+  font-size:11px;font-weight:700;cursor:pointer;transition:all 0.15s;margin-bottom:5px}
+.rpbtn-g{background:rgba(0,229,160,0.07);border:1px solid rgba(0,229,160,0.18);color:var(--green)}
+.rpbtn-g:hover{background:rgba(0,229,160,0.13)}
+.rpbtn-w{background:rgba(255,255,255,0.04);border:1px solid var(--border);color:var(--muted)}
+.rpbtn-w:hover{color:var(--text)}
+
+/* ── DISTRICT MODAL ── */
+#dm{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);
+  align-items:flex-start;justify-content:center;padding-top:58px}
+#dm.open{display:flex;animation:fi 0.18s}
+.dpanel{background:#141414;border:1px solid rgba(255,255,255,0.1);border-radius:16px;
+  width:min(520px,92vw);max-height:66vh;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 20px 60px rgba(0,0,0,0.6)}
+.dtop{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;gap:7px;flex-shrink:0}
+.dinp{flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+  border-radius:50px;padding:6px 13px;font-family:'Manrope',sans-serif;font-size:13px;color:var(--text);outline:none}
+.dinp::placeholder{color:var(--muted)}
+.dnear{display:flex;align-items:center;gap:4px;background:rgba(0,229,160,0.07);
+  border:1px solid rgba(0,229,160,0.2);border-radius:50px;padding:6px 11px;
+  font-size:11px;font-weight:700;color:var(--green);cursor:pointer;white-space:nowrap}
+.dclose{background:rgba(255,255,255,0.06);border:none;color:var(--text);width:27px;height:27px;
+  border-radius:50%;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dgrid{overflow-y:auto;padding:10px 12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ditem{padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.07);
+  font-size:11px;font-weight:600;cursor:pointer;transition:all 0.15s;
+  display:flex;align-items:center;justify-content:space-between;gap:3px}
+.ditem:hover{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.15)}
+.ditem.sel{background:rgba(0,229,160,0.07);border-color:rgba(0,229,160,0.28);color:var(--green)}
+.dct{font-size:9px;color:var(--muted)}
+.rlbl{grid-column:1/-1;font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:8px 0 3px}
+
+/* ── BOOKING SHEET ── */
+#bsheet{display:none;position:fixed;inset:0;z-index:400;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,0.6);backdrop-filter:blur(6px)}
+#bsheet.open{display:flex;animation:fi 0.18s}
+.bpanel{background:#141414;border:1px solid rgba(255,255,255,0.1);border-radius:18px 18px 0 0;
+  width:100%;max-width:460px;padding:16px 14px 20px;animation:su 0.28s cubic-bezier(0.34,1.2,0.64,1)}
+@keyframes su{from{transform:translateY(50px);opacity:0}to{transform:none;opacity:1}}
+.bhandle{width:30px;height:3px;border-radius:2px;background:rgba(255,255,255,0.12);margin:0 auto 14px}
+.bwho{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.bpfp{width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,0.12)}
+.bpfp img{width:100%;height:100%;object-fit:cover}
+.bname{font-family:'Syne',sans-serif;font-size:15px;font-weight:700}
+.bskill{font-size:11px;color:var(--muted);margin-top:2px}
+.bslots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:13px}
+.bslot{padding:10px 4px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);text-align:center;cursor:pointer;transition:all 0.15s}
+.bslot:hover{border-color:rgba(255,255,255,0.22)}.bslot.on{background:rgba(255,45,85,0.12);border-color:var(--red)}
+.bsd{font-size:12px;font-weight:700}.bsp{font-size:10px;color:var(--gold);margin-top:3px;font-weight:700}
+.btrow{display:flex;justify-content:space-between;align-items:center;
+  padding:10px 12px;background:rgba(255,255,255,0.04);border-radius:10px;margin-bottom:12px;border:1px solid var(--border)}
+.btl{font-size:11px;color:var(--muted)}.btp{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--gold)}
+.bcnf{width:100%;padding:12px;border-radius:50px;border:none;
+  background:linear-gradient(135deg,var(--red),#ff6b35);font-family:'Syne',sans-serif;
+  font-size:13px;font-weight:700;color:#fff;cursor:pointer}.bcnf:hover{transform:scale(1.02)}
+
+/* misc */
+.rburst{position:fixed;pointer-events:none;z-index:500;font-size:22px;animation:bup 0.9s ease forwards}
+@keyframes bup{0%{transform:translateY(0) scale(0.5);opacity:1}100%{transform:translateY(-80px) scale(1.1);opacity:0}}
+#prog{position:fixed;left:58px;top:0;height:2px;z-index:200;background:linear-gradient(90deg,var(--red),var(--gold));pointer-events:none}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+
+@media(max-width:840px){#rp{display:none}}
+@media(max-width:560px){#nav{width:48px}.ni{width:36px;height:36px;font-size:16px}#prog{left:48px}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<aside id="nav">
+  <div class="logo">G<em>F</em></div>
+  <div class="ni on">🏠</div>
+  <div class="ni">🔍</div>
+  <div class="ni">➕</div>
+  <div class="ni">💬<div class="nbadge">3</div></div>
+  <div class="ni">🔖</div>
+  <div style="flex:1"></div>
+  <div class="ni">👤</div>
+</aside>
+
+<div id="center">
+  <div id="bar">
+    <div class="sbox">
+      <span style="font-size:11px;opacity:.35">🔍</span>
+      <input type="text" id="sinp" placeholder="Search skill, name, or district…" oninput="onSearch(this)">
+      <span class="sx" id="sx" onclick="clearS()">✕</span>
+    </div>
+    <div class="locbtn" onclick="openDist()">📍 <span id="dlbl">Kampala</span> ▾</div>
+    <div class="vtog">
+      <button class="vb on" id="vfyp" onclick="setView('fyp')">▶ FYP</button>
+      <button class="vb" id="vcards" onclick="setView('cards')">⊞ Cards</button>
+    </div>
+  </div>
+
+  <div id="cats">
+    <div class="cat on" onclick="setcat(this)">✨ All</div>
+    <div class="cat" onclick="setcat(this)">🔧 Plumbing</div>
+    <div class="cat" onclick="setcat(this)">⚡ Electrical</div>
+    <div class="cat" onclick="setcat(this)">🎨 Painting</div>
+    <div class="cat" onclick="setcat(this)">🧹 Cleaning</div>
+    <div class="cat" onclick="setcat(this)">🌿 Garden</div>
+    <div class="cat" onclick="setcat(this)">📸 Photo</div>
+    <div class="cat" onclick="setcat(this)">💻 IT</div>
+    <div class="cat" onclick="setcat(this)">🚗 Auto</div>
+    <div class="cat" onclick="setcat(this)">📚 Tutoring</div>
+  </div>
+
+  <div id="viewport">
+    <div id="fyp">
+
+      <!-- POST 1 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i0')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1607400201889-565b1ee75f8e?w=1200&q=85')"></div>
+          <div class="plive"><div class="dot"></div>LIVE</div>
+          <div class="pviews">👁 312</div>
+          <div class="pcmt-wrap" id="cm0"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt" onclick="book('Marcus Okello','🔧 Plumbing','https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',45)">
+              <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80" alt=""><div class="pplus">+</div>
+            </div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">4.8K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">312</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i0">
+          <div class="info-row" onclick="toggleInfo('i0')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80" alt=""></div>
+            <div>
+              <div class="iname">Marcus Okello</div>
+              <div class="imeta"><span class="ipill">0.8 km · Nakasero</span><span class="irat">⭐ 4.97</span></div>
+            </div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">🔧 Plumbing & Pipe Repair</div>
+            <p class="icap">Live fixing a burst pipe in Kololo 🔧 <strong>Ask me anything!</strong> 312 jobs, 0 call-backs.</p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">1 hr</div>
+              <div class="ichip" onclick="ichip(this)">3 hrs</div>
+              <div class="ichip" onclick="ichip(this)">Full day</div>
+              <div class="iprice">$45<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('Marcus Okello','🔧 Plumbing','https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',45)">Book Marcus →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST 2 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i1')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=85')"></div>
+          <div class="pcmt-wrap" id="cm1"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt"><img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80" alt=""><div class="pplus">+</div></div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">9.1K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">841</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i1">
+          <div class="info-row" onclick="toggleInfo('i1')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80" alt=""></div>
+            <div><div class="iname">Amara Nalule</div>
+              <div class="imeta"><span class="ipill">1.4 km · Kisugu</span><span class="irat">⭐ 4.95</span></div></div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">🎨 Painting & Murals</div>
+            <p class="icap">Jungle feature wall in Muyenga 🌿 Client cried happy tears 😭 <strong>Available all week!</strong></p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">1 hr</div>
+              <div class="ichip" onclick="ichip(this)">Half day</div>
+              <div class="ichip" onclick="ichip(this)">Project</div>
+              <div class="iprice">$38<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('Amara Nalule','🎨 Painting','https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80',38)">Book Amara →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST 3 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i2')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1200&q=85')"></div>
+          <div class="plive"><div class="dot"></div>LIVE</div>
+          <div class="pviews">👁 89</div>
+          <div class="pcmt-wrap" id="cm2"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80" alt=""><div class="pplus">+</div></div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">2.3K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">189</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i2">
+          <div class="info-row" onclick="toggleInfo('i2')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80" alt=""></div>
+            <div><div class="iname">John Mutebi</div>
+              <div class="imeta"><span class="ipill">2.1 km · Ntinda</span><span class="irat">⭐ 4.91</span></div></div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">⚡ Electrical & Solar</div>
+            <p class="icap">Live wiring solar in Bugolobi ⚡ <strong>Certified, 8 yrs exp.</strong> Ask me anything!</p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">1 hr</div>
+              <div class="ichip" onclick="ichip(this)">3 hrs</div>
+              <div class="ichip" onclick="ichip(this)">Full day</div>
+              <div class="iprice">$55<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('John Mutebi','⚡ Electrical','https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',55)">Book John →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST 4 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i3')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1200&q=85')"></div>
+          <div class="pcmt-wrap" id="cm3"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&q=80" alt=""><div class="pplus">+</div></div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">11K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">1.2K</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i3">
+          <div class="info-row" onclick="toggleInfo('i3')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&q=80" alt=""></div>
+            <div><div class="iname">Sarah Kamya</div>
+              <div class="imeta"><span class="ipill">0.5 km · Bukoto</span><span class="irat">⭐ 4.99</span></div></div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">🧹 Deep Cleaning</div>
+            <p class="icap">Before &amp; after Bugolobi kitchen — chaos to spotless in 3 hrs 🤩 <strong>408 jobs, 5-star every time.</strong></p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">1 hr</div>
+              <div class="ichip" onclick="ichip(this)">3 hrs</div>
+              <div class="ichip" onclick="ichip(this)">Full day</div>
+              <div class="iprice">$25<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('Sarah Kamya','🧹 Cleaning','https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&q=80',25)">Book Sarah →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST 5 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i4')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1554048612-b6a482bc67e5?w=1200&q=85')"></div>
+          <div class="pcmt-wrap" id="cm4"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt"><img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=80" alt=""><div class="pplus">+</div></div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">22K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">3.4K</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i4">
+          <div class="info-row" onclick="toggleInfo('i4')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=80" alt=""></div>
+            <div><div class="iname">Pearl Mutesi</div>
+              <div class="imeta"><span class="ipill">1.9 km · Kololo</span><span class="irat">⭐ 4.96</span></div></div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">📸 Photography & Video</div>
+            <p class="icap">Wedding at Munyonyo 💍 — 400 edited photos in 24 hrs. <strong>Canon R5 + pro lighting.</strong></p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">2 hrs</div>
+              <div class="ichip" onclick="ichip(this)">Half day</div>
+              <div class="ichip" onclick="ichip(this)">Full day</div>
+              <div class="iprice">$70<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('Pearl Mutesi','📸 Photography','https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=80',70)">Book Pearl →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST 6 -->
+      <div class="post">
+        <div class="photo" onclick="toggleInfo('i5')">
+          <div class="pbg" style="background-image:url('https://images.unsplash.com/photo-1590779033100-9f60a05a013d?w=1200&q=85')"></div>
+          <div class="pcmt-wrap" id="cm5"></div>
+          <div class="pacts" onclick="event.stopPropagation()">
+            <div class="pavt"><img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80" alt=""><div class="pplus">+</div></div>
+            <div class="pact" onclick="doLike(this,event)"><div class="pac">❤️</div><span class="pal">7.6K</span></div>
+            <div class="pact"><div class="pac">💬</div><span class="pal">592</span></div>
+            <div class="pact" onclick="doSave(this,event)"><div class="pac">🔖</div><span class="pal">Save</span></div>
+            <div class="pact"><div class="pac">↗</div><span class="pal">Share</span></div>
+          </div>
+        </div>
+        <div class="info closed" id="i5">
+          <div class="info-row" onclick="toggleInfo('i5')">
+            <div class="iavt"><img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80" alt=""></div>
+            <div><div class="iname">James Ssemakula</div>
+              <div class="imeta"><span class="ipill">3.2 km · Muyenga</span><span class="irat">⭐ 4.88</span></div></div>
+            <span class="ichev">⌄</span>
+          </div>
+          <div class="info-extra">
+            <div class="itag">🌿 Landscaping & Garden</div>
+            <p class="icap">Overgrown jungle → gorgeous retreat in 2 days 🌱 <strong>FREE site visits.</strong> DM your before photo!</p>
+            <div class="irow">
+              <div class="ichip on" onclick="ichip(this)">Half day</div>
+              <div class="ichip" onclick="ichip(this)">Full day</div>
+              <div class="ichip" onclick="ichip(this)">Project</div>
+              <div class="iprice">$30<small>/hr</small></div>
+            </div>
+            <div class="icta">
+              <button class="ibookbtn" onclick="book('James Ssemakula','🌿 Landscaping','https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80',30)">Book James →</button>
+              <div class="iico">💬</div><div class="iico">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /fyp -->
+
+    <!-- CARDS VIEW -->
+    <div id="cards">
+      <div class="cgrid">
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1607400201889-565b1ee75f8e?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-av">Available</span><span class="wb wb-live"><div class="dot"></div>LIVE</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 0.8 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80" alt=""></div><div><div class="wc-name">Marcus Okello</div><div class="wc-skill">🔧 Plumbing</div></div><div class="wc-star">★ 4.97</div></div><p class="wc-desc">10 yrs fixing leaks, pipes & installs. 312 jobs across Kampala.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1563453392212-326f5e854473?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=200&q=70" alt=""></div><div class="wctm">+18</div></div><div class="wc-foot"><div class="wc-price">$45<sub>/hr</sub></div><button class="wc-book" onclick="book('Marcus Okello','🔧 Plumbing','https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',45)">Book</button></div></div></div>
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-av">Available</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 1.4 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=80" alt=""></div><div><div class="wc-name">Amara Nalule</div><div class="wc-skill">🎨 Painting</div></div><div class="wc-star">★ 4.95</div></div><p class="wc-desc">Interior & exterior painting, murals. Fast, clean, beautiful.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1562259949-e8e7689d7828?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1582053433976-25c00369fc93?w=200&q=70" alt=""></div><div class="wctm">+22</div></div><div class="wc-foot"><div class="wc-price">$38<sub>/hr</sub></div><button class="wc-book" onclick="book('Amara Nalule','🎨 Painting','https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80',38)">Book</button></div></div></div>
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-live"><div class="dot"></div>LIVE</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 2.1 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80" alt=""></div><div><div class="wc-name">John Mutebi</div><div class="wc-skill">⚡ Electrical</div></div><div class="wc-star">★ 4.91</div></div><p class="wc-desc">Licensed electrician. Panels, wiring, solar installs. 8+ yrs certified.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1601628828688-632f38a5a7d0?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=200&q=70" alt=""></div><div class="wctm">+31</div></div><div class="wc-foot"><div class="wc-price">$55<sub>/hr</sub></div><button class="wc-book" onclick="book('John Mutebi','⚡ Electrical','https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',55)">Book</button></div></div></div>
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-av">Available</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 0.5 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=80" alt=""></div><div><div class="wc-name">Sarah Kamya</div><div class="wc-skill">🧹 Cleaning</div></div><div class="wc-star">★ 4.99</div></div><p class="wc-desc">Deep home & office cleaning. Move-in/out specialist. Eco products.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1527515545081-5db817172677?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1584622781564-1d987f7333c1?w=200&q=70" alt=""></div><div class="wctm">+14</div></div><div class="wc-foot"><div class="wc-price">$25<sub>/hr</sub></div><button class="wc-book" onclick="book('Sarah Kamya','🧹 Cleaning','https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&q=80',25)">Book</button></div></div></div>
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1554048612-b6a482bc67e5?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-av">Available</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 1.9 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=80" alt=""></div><div><div class="wc-name">Pearl Mutesi</div><div class="wc-skill">📸 Photography</div></div><div class="wc-star">★ 4.96</div></div><p class="wc-desc">Weddings, events, portraits. 24hr turnaround. Canon R5.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1519741497674-611481863552?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=200&q=70" alt=""></div><div class="wctm">+40</div></div><div class="wc-foot"><div class="wc-price">$70<sub>/hr</sub></div><button class="wc-book" onclick="book('Pearl Mutesi','📸 Photography','https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=80',70)">Book</button></div></div></div>
+        <div class="wc"><div class="wc-img"><img src="https://images.unsplash.com/photo-1590779033100-9f60a05a013d?w=600&q=80" alt=""><div class="wc-tags"><span class="wb wb-av">Available</span></div><button class="wc-hrt" onclick="toggleHrt(this)">♡</button><div class="wc-km">📍 3.2 km</div></div><div class="wc-body"><div class="wc-row"><div class="wc-pfp"><img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=80" alt=""></div><div><div class="wc-name">James Ssemakula</div><div class="wc-skill">🌿 Landscaping</div></div><div class="wc-star">★ 4.88</div></div><p class="wc-desc">Garden design, lawn care & planting. Free site visits. Muyenga.</p><div class="wc-thumbs"><div class="wct"><img src="https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=200&q=70" alt=""></div><div class="wct"><img src="https://images.unsplash.com/photo-1599629954294-14df9f8291f1?w=200&q=70" alt=""></div><div class="wctm">+9</div></div><div class="wc-foot"><div class="wc-price">$30<sub>/hr</sub></div><button class="wc-book" onclick="book('James Ssemakula','🌿 Landscaping','https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80',30)">Book</button></div></div></div>
+      </div>
+    </div>
+
+  </div><!-- /viewport -->
+</div><!-- /center -->
+
+<aside id="rp">
+  <div class="rptabs">
+    <div class="rpt on" onclick="rptab(this,'nearby')">Nearby</div>
+    <div class="rpt" onclick="rptab(this,'trending')">Trending</div>
+    <div class="rpt" onclick="rptab(this,'map')">Map</div>
+  </div>
+  <div class="rpb">
+    <div id="tb-nearby">
+      <p style="font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:9px">🟢 Available Now</p>
+      <div class="nc" onclick="book('Marcus Okello','🔧 Plumbing','https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',45)"><div class="ncpfp lr"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80" alt=""></div><div><div class="nc-name">Marcus Okello</div><div class="nc-sk">🔧 Plumbing</div></div><div class="nc-r"><div class="nc-d">0.8 km</div><div class="nc-p">$45/hr</div></div></div>
+      <div class="nc" onclick="book('Sarah Kamya','🧹 Cleaning','https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&q=80',25)"><div class="ncpfp"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=80" alt=""></div><div><div class="nc-name">Sarah Kamya</div><div class="nc-sk">🧹 Cleaning</div></div><div class="nc-r"><div class="nc-d">0.5 km</div><div class="nc-p">$25/hr</div></div></div>
+      <div class="nc" onclick="book('Amara Nalule','🎨 Painting','https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80',38)"><div class="ncpfp"><img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=80" alt=""></div><div><div class="nc-name">Amara Nalule</div><div class="nc-sk">🎨 Painting</div></div><div class="nc-r"><div class="nc-d">1.4 km</div><div class="nc-p">$38/hr</div></div></div>
+      <div class="nc" onclick="book('John Mutebi','⚡ Electrical','https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',55)"><div class="ncpfp lr"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80" alt=""></div><div><div class="nc-name">John Mutebi</div><div class="nc-sk">⚡ Electrical</div></div><div class="nc-r"><div class="nc-d">2.1 km</div><div class="nc-p">$55/hr</div></div></div>
+      <div class="nc" onclick="book('Pearl Mutesi','📸 Photography','https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=80',70)"><div class="ncpfp lr"><img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=80" alt=""></div><div><div class="nc-name">Pearl Mutesi</div><div class="nc-sk">📸 Photography</div></div><div class="nc-r"><div class="nc-d">1.9 km</div><div class="nc-p">$70/hr</div></div></div>
+      <div class="nc" onclick="book('James Ssemakula','🌿 Garden','https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&q=80',30)"><div class="ncpfp"><img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=80" alt=""></div><div><div class="nc-name">James S.</div><div class="nc-sk">🌿 Landscaping</div></div><div class="nc-r"><div class="nc-d">3.2 km</div><div class="nc-p">$30/hr</div></div></div>
+    </div>
+    <div id="tb-trending" style="display:none">
+      <p style="font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:9px">📈 In Demand</p>
+      <div class="ti"><div class="tn">1</div><div><div class="tt">⚡ Electrical</div><div class="tc">+48%</div></div></div>
+      <div class="ti"><div class="tn">2</div><div><div class="tt">🧹 Cleaning</div><div class="tc">+35%</div></div></div>
+      <div class="ti"><div class="tn">3</div><div><div class="tt">🎨 Painting</div><div class="tc">+29%</div></div></div>
+      <div class="ti"><div class="tn">4</div><div><div class="tt">📸 Photography</div><div class="tc">+24%</div></div></div>
+      <div class="ti"><div class="tn">5</div><div><div class="tt">🔧 Plumbing</div><div class="tc">+21%</div></div></div>
+      <div class="ti"><div class="tn">6</div><div><div class="tt">🌿 Gardening</div><div class="tc">+19%</div></div></div>
+      <div class="ti"><div class="tn">7</div><div><div class="tt">💻 IT Support</div><div class="tc">+16%</div></div></div>
+      <div class="ti"><div class="tn">8</div><div><div class="tt">🚗 Auto Repair</div><div class="tc">+14%</div></div></div>
+    </div>
+    <div id="tb-map" style="display:none">
+      <p style="font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:9px">📍 Near You</p>
+      <div class="mmap"><div class="mgrid"></div><div class="myou"></div>
+        <div class="mwd" style="top:28%;left:38%"></div><div class="mwd" style="top:60%;left:55%;animation-delay:.4s"></div>
+        <div class="mwd" style="top:22%;left:64%;animation-delay:.9s"></div><div class="mwd" style="top:68%;left:28%;animation-delay:1.3s"></div>
+        <div class="mwd" style="top:44%;left:72%;animation-delay:.7s"></div><div class="mlbl">6 workers · Kampala</div>
+      </div>
+      <button class="rpbtn rpbtn-g" onclick="openDist()">📍 Change District</button>
+      <button class="rpbtn rpbtn-w" onclick="useNearMe()">📡 Use My Location</button>
+    </div>
+  </div>
+</aside>
+
+</div><!-- /app -->
+
+<div id="prog" style="width:0"></div>
+
+<div id="dm" onclick="closeDist()">
+  <div class="dpanel" onclick="event.stopPropagation()">
+    <div class="dtop">
+      <input class="dinp" type="text" id="dsearch" placeholder="Search Uganda's 146 districts…" oninput="filterD(this.value)">
+      <div class="dnear" onclick="useNearMe()">📍 Near Me</div>
+      <button class="dclose" onclick="closeDist()">✕</button>
+    </div>
+    <div class="dgrid" id="dg"></div>
+  </div>
+</div>
+
+<div id="bsheet" onclick="closeBook()">
+  <div class="bpanel" onclick="event.stopPropagation()">
+    <div class="bhandle"></div>
+    <div class="bwho"><div class="bpfp"><img id="bav" src="" alt=""></div>
+      <div><div class="bname" id="bna"></div><div class="bskill" id="bsk"></div></div></div>
+    <div class="bslots" id="bsl"></div>
+    <div class="btrow"><span class="btl">Total estimated</span><span class="btp" id="bto"></span></div>
+    <button class="bcnf" onclick="confirmBook()">Confirm Booking ✓</button>
+  </div>
+</div>
+
+<script>
+const D={
+  "Central":["Bukomansimbi","Buvuma","Gomba","Kalangala","Kalungu","Kampala","Kasanda","Kayunga","Kiboga","Kyankwanzi","Luwero","Lwengo","Lyantonde","Masaka","Mityana","Mpigi","Mubende","Mukono","Nakaseke","Nakasongola","Rakai","Sembabule","Wakiso"],
+  "Eastern":["Amuria","Budaka","Bududa","Bugiri","Bugweri","Bukedea","Bukwo","Bulambuli","Busia","Butaleja","Buyende","Iganga","Jinja","Kaberamaido","Kaliro","Kamuli","Kapchorwa","Katakwi","Kibuku","Kumi","Kween","Luuka","Manafwa","Mayuge","Mbale","Namayingo","Namutumba","Ngora","Pallisa","Serere","Sironko","Soroti","Tororo"],
+  "Northern":["Abim","Adjumani","Agago","Alebtong","Amolatar","Amudat","Apac","Arua","Dokolo","Gulu","Kaabong","Kitgum","Koboko","Kole","Kotido","Kwania","Lamwo","Lira","Maracha","Moroto","Moyo","Nabilatuk","Nakapiripit","Napak","Nebbi","Nwoya","Obongi","Omoro","Otuke","Oyam","Pader","Pakwach","Terego","Yumbe","Zombo"],
+  "Western":["Buhweju","Buliisa","Bundibugyo","Bushenyi","Hoima","Isingiro","Kabale","Kabarole","Kagadi","Kakumiro","Kamwenge","Kanungu","Kasese","Kibaale","Kikuube","Kiruhura","Kiryandongo","Kisoro","Kyegegwa","Kyenjojo","Masindi","Mitooma","Mbarara","Ntoroko","Ntungamo","Rubanda","Rubirizi","Rukiga","Rukungiri","Rwampara","Sheema"]
+};
+let sDist='Kampala',bRate=45,bHrs=1,bN='',bSk='';
+
+function buildD(f=''){
+  const g=document.getElementById('dg');g.innerHTML='';const fl=f.toLowerCase();
+  for(const[r,ds] of Object.entries(D)){
+    const rows=ds.filter(d=>d.toLowerCase().includes(fl));if(!rows.length)continue;
+    const l=document.createElement('div');l.className='rlbl';l.textContent=`📌 ${r}`;g.appendChild(l);
+    rows.forEach(d=>{const el=document.createElement('div');el.className='ditem'+(d===sDist?' sel':'');
+      el.innerHTML=`<span>${d}</span><span class="dct">${Math.floor(Math.random()*22)+1}</span>`;
+      el.onclick=()=>pickD(d);g.appendChild(el);});
+  }
+}
+function filterD(v){buildD(v)}
+function pickD(d){sDist=d;document.getElementById('dlbl').textContent=d;
+  document.querySelectorAll('.ditem').forEach(e=>e.classList.toggle('sel',e.querySelector('span').textContent===d));
+  setTimeout(closeDist,140);}
+function useNearMe(){navigator.geolocation?.getCurrentPosition(()=>pickD('Kampala'),()=>pickD('Kampala'));closeDist();}
+function openDist(){buildD();document.getElementById('dm').classList.add('open');setTimeout(()=>document.getElementById('dsearch').focus(),80)}
+function closeDist(){document.getElementById('dm').classList.remove('open');document.getElementById('dsearch').value=''}
+
+function onSearch(el){document.getElementById('sx').style.display=el.value?'inline':'none'}
+function clearS(){document.getElementById('sinp').value='';document.getElementById('sx').style.display='none'}
+
+function setView(v){
+  const f=document.getElementById('fyp'),c=document.getElementById('cards');
+  const vf=document.getElementById('vfyp'),vc=document.getElementById('vcards');
+  if(v==='fyp'){f.style.display='block';c.style.display='none';vf.classList.add('on');vc.classList.remove('on')}
+  else{f.style.display='none';c.style.display='block';vc.classList.add('on');vf.classList.remove('on')}
+}
+function setcat(el){document.querySelectorAll('.cat').forEach(c=>c.classList.remove('on'));el.classList.add('on')}
+function rptab(el,t){
+  document.querySelectorAll('.rpt').forEach(x=>x.classList.remove('on'));el.classList.add('on');
+  ['nearby','trending','map'].forEach(n=>document.getElementById('tb-'+n).style.display=n===t?'block':'none');
+}
+
+// INFO BAR TOGGLE
+let openInfo=null;
+function toggleInfo(id){
+  if(openInfo&&openInfo!==id){
+    const p=document.getElementById(openInfo);
+    if(p){p.classList.remove('open');p.classList.add('closed');}
+  }
+  const el=document.getElementById(id);
+  const isOpen=el.classList.contains('open');
+  el.classList.toggle('open',!isOpen);el.classList.toggle('closed',isOpen);
+  openInfo=isOpen?null:id;
+}
+
+// close info on scroll
+const fypEl=document.getElementById('fyp');
+fypEl.addEventListener('scroll',()=>{
+  if(openInfo){const el=document.getElementById(openInfo);if(el){el.classList.remove('open');el.classList.add('closed');}openInfo=null;}
+  const pct=fypEl.scrollTop/(fypEl.scrollHeight-fypEl.clientHeight)*100;
+  document.getElementById('prog').style.width=pct+'%';
+});
+
+function ichip(el){el.closest('.irow').querySelectorAll('.ichip').forEach(c=>c.classList.remove('on'));el.classList.add('on')}
+function doLike(btn,e){e.stopPropagation();const c=btn.querySelector('.pac');c.classList.toggle('liked');burst(e.clientX,e.clientY,c.classList.contains('liked')?'❤️':'🤍');c.style.transform='scale(1.35)';setTimeout(()=>c.style.transform='',160);}
+function doSave(btn,e){e.stopPropagation();const c=btn.querySelector('.pac');c.classList.toggle('saved');burst(e.clientX,e.clientY,'🔖');}
+function toggleHrt(btn){btn.classList.toggle('liked');btn.textContent=btn.classList.contains('liked')?'♥':'♡';btn.style.color=btn.classList.contains('liked')?'var(--red)':'white';}
+function burst(x,y,em){for(let i=0;i<3;i++){const el=document.createElement('div');el.className='rburst';el.textContent=em;el.style.cssText=`left:${x+(Math.random()-.5)*40}px;top:${y}px;animation-delay:${i*.08}s`;document.body.appendChild(el);setTimeout(()=>el.remove(),1000);}}
+
+function book(n,sk,av,r){bN=n;bSk=sk;bRate=r;bHrs=1;
+  document.getElementById('bna').textContent=n;document.getElementById('bsk').textContent=sk;document.getElementById('bav').src=av;
+  const s=[{l:'1 Hour',h:1},{l:'3 Hours',h:3},{l:'Half Day',h:4},{l:'Full Day',h:8}];
+  document.getElementById('bsl').innerHTML=s.map((x,i)=>`<div class="bslot${i===0?' on':''}" onclick="pickSlot(this,${x.h})"><div class="bsd">${x.l}</div><div class="bsp">$${r*x.h}</div></div>`).join('');
+  document.getElementById('bto').textContent='$'+r;document.getElementById('bsheet').classList.add('open');}
+function pickSlot(el,h){bHrs=h;document.querySelectorAll('.bslot').forEach(s=>s.classList.remove('on'));el.classList.add('on');document.getElementById('bto').textContent='$'+(bRate*h);}
+function closeBook(){document.getElementById('bsheet').classList.remove('open')}
+function confirmBook(){closeBook();setTimeout(()=>{burst(window.innerWidth/2,window.innerHeight/2,'✅');burst(window.innerWidth/2-30,window.innerHeight/2,'🎉');alert(`✅ Booked!\n\n${bN} · ${bSk}\n${bHrs} hr${bHrs>1?'s':''} · $${bRate*bHrs}\n\nThey'll contact you shortly!`);},160);}
+
+// SIZE: photo fills post minus info bar height
+function sizePosts(){
+  const barH=document.getElementById('bar').offsetHeight;
+  const catsH=document.getElementById('cats').offsetHeight;
+  const postH=window.innerHeight-barH-catsH;
+  document.querySelectorAll('.post').forEach(p=>{
+    p.style.height=postH+'px';
+    // photo = postH minus info-bar collapsed height (56px)
+    const photo=p.querySelector('.photo');
+    if(photo) photo.style.height=(postH-56)+'px';
+  });
+}
+sizePosts();
+window.addEventListener('resize',sizePosts);
+
+// COMMENT TICKERS
+const CMTS=[
+  [{n:'Daniel K.',t:'How long will this take?'},{n:'Aisha M.',t:'Do you cover Entebbe?'},{n:'Brian O.',t:'Booked! 🔥'},{n:'Grace N.',t:'Available Saturday?'}],
+  [{n:'Kevin L.',t:'Love this colour 😍'},{n:'Tendo R.',t:'Bedroom price?'},{n:'Moses B.',t:'Just hired her ✅'},{n:'Priya S.',t:'Outside walls too?'}],
+  [{n:'Fatima A.',t:'Solar worth it?'},{n:'Samuel T.',t:'Do you cover Wakiso?'},{n:'Alex M.',t:'Watching from Jinja 👀'},{n:'Lydia K.',t:'Inverter brand?'}],
+  [{n:'Chloe N.',t:'Move-out clean?'},{n:'Victor P.',t:'Booked 🤝'},{n:'Ruth A.',t:'Best cleaner in KLA ❤️'},{n:'Emmanuel W.',t:'Team size?'}],
+  [{n:'Sandra K.',t:'Camera model?'},{n:'Peter J.',t:'Booking my intro! 📸'},{n:'Anita L.',t:'Stunning work!'},{n:'Henry G.',t:'Corporate shoot price?'}],
+  [{n:'Miriam T.',t:'Do you do Makindye?'},{n:'Rose N.',t:'Love the result 🌺'},{n:'Frank O.',t:"Free visit? I'm in!"},{n:'Joel K.',t:'Full garden time?'}]
+];
+const AVS=['https://i.pravatar.cc/40?img=1','https://i.pravatar.cc/40?img=2','https://i.pravatar.cc/40?img=3','https://i.pravatar.cc/40?img=4','https://i.pravatar.cc/40?img=5','https://i.pravatar.cc/40?img=6'];
+CMTS.forEach((pool,i)=>{let idx=0;setInterval(()=>{
+  const w=document.getElementById('cm'+i);if(!w)return;
+  const c=pool[idx%pool.length];
+  w.innerHTML=`<div class="pcmt"><div class="cav"><img src="${AVS[idx%AVS.length]}" alt=""></div><span><span class="cname">${c.n}</span> ${c.t}</span></div>`;
+  idx++;},3800+i*270);});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='j')fypEl.scrollBy({top:fypEl.clientHeight,behavior:'smooth'});
+  if(e.key==='ArrowUp'||e.key==='k')fypEl.scrollBy({top:-fypEl.clientHeight,behavior:'smooth'});
+  if(e.key==='Escape'){closeDist();closeBook();}
+});
+</script>
+</body>
+</html>
